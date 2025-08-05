@@ -1,0 +1,101 @@
+// prisma/schema.prisma
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id             String          @id @default(auto()) @map("_id") @db.ObjectId
+  email          String          @unique
+  name           String?
+  password       String
+  role           Role            @default(USER)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  polls          Poll[] // Polls created by this user
+  votes          Vote[] // Votes cast by this user
+  citizenReports CitizenReport[] // Reports submitted by this user
+}
+
+model Poll {
+  id         String       @id @map("_id") // Custom string ID, not ObjectId for Poll
+  question   String
+  options    PollOption[]
+  createdAt  DateTime     @default(now())
+  endsAt     DateTime
+  authorId   String       @db.ObjectId
+  author     User         @relation(fields: [authorId], references: [id])
+  votes      Vote[]
+}
+
+model PollOption {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  label     String
+  value     String   // Unique value for this option within its poll e.g. "option_a_unique_id"
+  pollId    String   // Reference to the Poll's custom string ID
+  poll      Poll     @relation(fields: [pollId], references: [id])
+  votes     Vote[]   // Votes for this option
+  // Add unique constraint for value within a poll if Prisma/Mongo supports it easily,
+  // otherwise, ensure uniqueness at application level for pollId+value.
+  // For MongoDB, compound index in application logic might be preferred.
+  // @@unique([pollId, value]) // This might be tricky with string pollId and ObjectId for option.
+  // Let's assume value is unique per poll by convention/app logic.
+}
+
+model Vote {
+  id            String     @id @default(auto()) @map("_id") @db.ObjectId
+  pollId        String     // Reference to the Poll's custom string ID
+  poll          Poll       @relation(fields: [pollId], references: [id])
+  votedOptionId String     @db.ObjectId // ID of the PollOption voted for
+  option        PollOption @relation(fields: [votedOptionId], references: [id])
+  userId        String?    @db.ObjectId // Optional: if vote is by a logged-in user
+  user          User?      @relation(fields: [userId], references: [id])
+  createdAt     DateTime   @default(now())
+
+  // Optional: To ensure a user votes only once per poll if userId is present
+  // @@unique([pollId, userId]) // This would need userId to be non-null for the constraint.
+  // Handle "one vote per user" logic at the application layer if userId can be null (anonymous votes).
+}
+
+enum ReportType {
+  POTHOLE
+  STREETLIGHT_BROKEN
+  WASTE_MANAGEMENT
+  WATER_LEAK
+  PUBLIC_SAFETY_CONCERN
+  ENVIRONMENTAL_ISSUE
+  DAMAGED_PUBLIC_PROPERTY
+  OTHER
+}
+
+enum ReportStatus {
+  SUBMITTED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+model CitizenReport {
+  id           String       @id @default(auto()) @map("_id") @db.ObjectId
+  reportType   ReportType
+  description  String
+  locationText String?      // User-described location
+  latitude     Float?
+  longitude    Float?
+  // imageUrl     String? // For future use
+  status       ReportStatus @default(SUBMITTED)
+  userId       String?      @db.ObjectId // Optional: if submitted by a logged-in user
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull) // Optional relation
+
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}

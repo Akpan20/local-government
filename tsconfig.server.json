@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "outDir": "./dist/server",
+    "rootDir": "./server",
+    "noEmit": false,
+    "isolatedModules": false,
+    "resolveJsonModule": true,
+    "esModuleInterop": true, // Ensure this is true for CommonJS interop
+    "skipLibCheck": true
+  },
+  "include": ["server/**/*.ts"],
+  "exclude": ["node_modules", "src", ".next", "prisma", "dist"]
+}
